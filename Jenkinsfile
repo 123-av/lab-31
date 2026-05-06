@@ -1,39 +1,44 @@
 pipeline {
     agent any
 
-    environment {
-        PATH = "/opt/homebrew/bin:${env.PATH}"
-    }
-
     stages {
-
-        stage('Clone Repo') {
+        stage('Checkout') {
             steps {
-                git branch: 'main',
-                    url: 'https://github.com/pavansai2608/Lab27.git'
+                checkout scm
             }
         }
 
-        stage('Build & Run Containers') {
+        stage('Build Docker Images') {
             steps {
-                sh 'docker compose down || true'
-                sh 'docker compose up --build -d'
+                sh 'docker compose -f docker-compose.yml build'
             }
         }
 
-        stage('Verify') {
+        stage('Run Services') {
             steps {
-                sh 'docker ps'
+                sh 'docker compose -f docker-compose.yml up -d'
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    docker compose -f docker-compose.yml ps
+                    docker ps --filter "name=lab27-backend" --filter "name=lab27-frontend"
+                '''
             }
         }
     }
 
     post {
+        always {
+            sh 'docker compose -f docker-compose.yml down || true'
+        }
         success {
-            echo '✅ lab27 deployed successfully!'
+            echo '✅ lab27 pipeline completed successfully.'
         }
         failure {
-            echo '❌ Build failed. Check logs.'
+            echo '❌ lab27 pipeline failed. Inspect Jenkins logs.'
         }
     }
 }
